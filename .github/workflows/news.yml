@@ -1,0 +1,57 @@
+name: Russia Minute auto-news
+
+# Runs the news bot every minute, free, no server.
+# GitHub Actions cannot schedule faster than every 5 minutes,
+# so each run checks once a minute, 5 times in a row.
+# First run SEEDS the state (posts nothing); from the second run on,
+# only genuinely new stories are posted to the channel.
+#
+# Required repository secrets (Settings -> Secrets and variables -> Actions):
+#   TELEGRAM_BOT_TOKEN  — token from @BotFather (never put it in code)
+#   TELEGRAM_CHANNEL_ID — @IndiaMinuteLive (or the numeric channel id)
+
+concurrency:
+  group: post-news
+  cancel-in-progress: false
+
+on:
+  schedule:
+    - cron: "*/5 * * * *"   # every 5 minutes - each run checks once a minute
+  workflow_dispatch:        # manual "Run workflow" button
+
+permissions:
+  contents: write           # needed to commit state.json back to the repo
+
+jobs:
+  post-news:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out repo
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Post new stories (once a minute)
+        env:
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          TELEGRAM_CHANNEL: ${{ secrets.TELEGRAM_CHANNEL_ID }}
+        run: |
+          git config user.name "news-bot"
+          git config user.email "news-bot@users.noreply.github.com"
+          for i in 1 2 3 4 5; do
+            python3 bot.py --state state.json
+            git add state.json
+            git diff --cached --quiet || git commit -m "Update posted-news state [skip ci]"
+            if [ $i -lt 5 ]; then sleep 60; fi
+          done
+
+      - name: Save posted-news state
+        run: |
+          git config user.name "india-minute-bot"
+          git config user.email "india-minute-bot@users.noreply.github.com"
+          git add state.json
+          git diff --cached --quiet || git commit -m "Update posted-news state [skip ci]"
+          git push
