@@ -1,0 +1,3 @@
+# India Minute bot — NO dependencies.
+# bot.py uses only the Python standard library (urllib, xml, json, hashlib).
+# This file exists so the setup is explicit: nothing to pip install.
